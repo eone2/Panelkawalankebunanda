@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kawalan Jarak Jauh NFT Hidroponik</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #eef2f5; margin: 0; padding: 15px; color: #333; }
+    .container { max-width: 480px; margin: auto; }
+    .header { background: #1b5e20; color: white; padding: 16px; border-radius: 12px; text-align: center; margin-bottom: 15px; box-shadow: 0 2px 6px rgba(0,0,0,0.12); }
+    .card { background: white; padding: 16px; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 15px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .metric { background: #e8f5e9; padding: 14px; border-radius: 10px; text-align: center; }
+    .metric h3 { margin: 0; font-size: 13px; color: #555; }
+    .metric p { margin: 6px 0 0; font-size: 26px; font-weight: bold; color: #1b5e20; }
+    .status-bar { padding: 11px; border-radius: 8px; text-align: center; font-weight: bold; margin-bottom: 12px; }
+    .ok { background: #d4edda; color: #155724; }
+    .danger { background: #f8d7da; color: #721c24; }
+    .btn { width: 100%; padding: 13px; font-size: 16px; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; margin-top: 8px; color: white; transition: 0.2s; }
+    .btn-auto { background: #0277bd; }
+    .btn-on { background: #2e7d32; }
+    .btn-off { background: #c62828; }
+    .btn:disabled { background: #b0bec5; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h2 style="margin:0;">NFT Hidroponik Cloud</h2>
+      <small id="connStatus">Menyambung ke Pelayan...</small>
+    </div>
+
+    <div class="card">
+      <div id="tankStatus" class="status-bar ok">PARAS AIR TANGKI: NORMAL</div>
+      <div class="grid">
+        <div class="metric">
+          <h3>Kepekatan (EC)</h3>
+          <p><span id="ecVal">0.00</span> <small style="font-size:12px;">mS/cm</small></p>
+        </div>
+        <div class="metric">
+          <h3>Tahap pH</h3>
+          <p><span id="phVal">0.00</span></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">Mod Operasi: <span id="modeText" style="color:#0277bd;">AUTO</span></h3>
+      <button class="btn btn-auto" onclick="hantarArahan('toggleMode')">Tukar Mod (AUTO / MANUAL)</button>
+
+      <hr style="margin:16px 0; border:0; border-top:1px solid #eee;">
+
+      <p><b>Pam A (Utama):</b> <span id="pamAText">MATI</span></p>
+      <button id="btnPamA" class="btn btn-on" onclick="hantarArahan('togglePamA')">Hidup / Matikan Pam A</button>
+
+      <p style="margin-top:16px;"><b>Pam B (Simpanan):</b> <span id="pamBText">MATI</span></p>
+      <button id="btnPamB" class="btn btn-on" onclick="hantarArahan('togglePamB')">Hidup / Matikan Pam B</button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // MASUKKAN MAKLUMAT HIVEMQ CLOUD ANDA DI SINI
+    // ==========================================
+    const brokerUrl = 'wss://MASUKKAN_URL_HIVEMQ_ANDA.s1.eu.hivemq.cloud:8884/mqtt';
+    const options = {
+      username: 'plc_nft',
+      password: 'Pass1234!',
+      clean: true
+    };
+
+    const client = mqtt.connect(brokerUrl, options);
+
+    client.on('connect', () => {
+      document.getElementById('connStatus').innerText = '● Terhubung (Online)';
+      client.subscribe('kebun/nft/data');
+    });
+
+    client.on('offline', () => {
+      document.getElementById('connStatus').innerText = '○ Terputus (Cuba menyambung semula...)';
+    });
+
+    client.on('message', (topic, message) => {
+      const data = JSON.parse(message.toString());
+      document.getElementById('ecVal').innerText = data.ec.toFixed(2);
+      document.getElementById('phVal').innerText = data.ph.toFixed(2);
+
+      const tankDiv = document.getElementById('tankStatus');
+      if (data.airCukup) {
+        tankDiv.className = 'status-bar ok';
+        tankDiv.innerText = 'PARAS AIR TANGKI: NORMAL';
+      } else {
+        tankDiv.className = 'status-bar danger';
+        tankDiv.innerText = 'AMARAN: AIR TANGKI KERING! PAM DIMATIKAN';
+      }
+
+      document.getElementById('modeText').innerText = data.modAuto ? 'AUTO (PEMASA)' : 'MANUAL';
+      document.getElementById('btnPamA').disabled = data.modAuto;
+      document.getElementById('btnPamB').disabled = data.modAuto;
+
+      document.getElementById('pamAText').innerText = data.pamA ? 'HIDUP (ON)' : 'MATI (OFF)';
+      document.getElementById('btnPamA').className = data.pamA ? 'btn btn-off' : 'btn btn-on';
+
+      document.getElementById('pamBText').innerText = data.pamB ? 'HIDUP (ON)' : 'MATI (OFF)';
+      document.getElementById('btnPamB').className = data.pamB ? 'btn btn-off' : 'btn btn-on';
+    });
+
+    function hantarArahan(aksi) {
+      client.publish('kebun/nft/cmd', JSON.stringify({ aksi: aksi }));
+    }
+  </script>
+</body>
+</html>
