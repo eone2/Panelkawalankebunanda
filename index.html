@@ -3,43 +3,44 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Kawalan Jarak Jauh NFT Hidroponik</title>
+  <title>Panel Kawalan Kebun NFT</title>
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
     body { font-family: 'Segoe UI', Arial, sans-serif; background: #eef2f5; margin: 0; padding: 15px; color: #333; }
     .container { max-width: 480px; margin: auto; }
-    .header { background: #1b5e20; color: white; padding: 16px; border-radius: 12px; text-align: center; margin-bottom: 15px; box-shadow: 0 2px 6px rgba(0,0,0,0.12); }
+    .header { background: #1b5e20; color: white; padding: 16px; border-radius: 12px; text-align: center; margin-bottom: 15px; box-shadow: 0 3px 8px rgba(0,0,0,0.15); }
     .card { background: white; padding: 16px; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 15px; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .metric { background: #e8f5e9; padding: 14px; border-radius: 10px; text-align: center; }
+    .metric { background: #e8f5e9; padding: 14px; border-radius: 10px; text-align: center; border: 1px solid #c8e6c9; }
     .metric h3 { margin: 0; font-size: 13px; color: #555; }
     .metric p { margin: 6px 0 0; font-size: 26px; font-weight: bold; color: #1b5e20; }
-    .status-bar { padding: 11px; border-radius: 8px; text-align: center; font-weight: bold; margin-bottom: 12px; }
-    .ok { background: #d4edda; color: #155724; }
-    .danger { background: #f8d7da; color: #721c24; }
+    .status-bar { padding: 12px; border-radius: 8px; text-align: center; font-weight: bold; margin-bottom: 12px; }
+    .ok { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    .danger { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
     .btn { width: 100%; padding: 13px; font-size: 16px; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; margin-top: 8px; color: white; transition: 0.2s; }
     .btn-auto { background: #0277bd; }
     .btn-on { background: #2e7d32; }
     .btn-off { background: #c62828; }
     .btn:disabled { background: #b0bec5; cursor: not-allowed; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; background: rgba(255,255,255,0.2); margin-top: 6px; }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="header">
-      <h2 style="margin:0;">NFT Hidroponik Cloud</h2>
-      <small id="connStatus">Menyambung ke Pelayan...</small>
+      <h2 style="margin:0;">Panel Kawalan Kebun NFT</h2>
+      <div class="badge" id="connStatus">Menyambung ke Pelayan Percuma...</div>
     </div>
 
     <div class="card">
       <div id="tankStatus" class="status-bar ok">PARAS AIR TANGKI: NORMAL</div>
       <div class="grid">
         <div class="metric">
-          <h3>Kepekatan (EC)</h3>
+          <h3>Kepekatan Baja (EC)</h3>
           <p><span id="ecVal">0.00</span> <small style="font-size:12px;">mS/cm</small></p>
         </div>
         <div class="metric">
-          <h3>Tahap pH</h3>
+          <h3>Tahap pH Air</h3>
           <p><span id="phVal">0.00</span></p>
         </div>
       </div>
@@ -51,34 +52,32 @@
 
       <hr style="margin:16px 0; border:0; border-top:1px solid #eee;">
 
-      <p><b>Pam A (Utama):</b> <span id="pamAText">MATI</span></p>
+      <p style="margin-bottom:4px;"><b>Pam A (Utama - 3HP):</b> <span id="pamAText">MATI</span></p>
       <button id="btnPamA" class="btn btn-on" onclick="hantarArahan('togglePamA')">Hidup / Matikan Pam A</button>
 
-      <p style="margin-top:16px;"><b>Pam B (Simpanan):</b> <span id="pamBText">MATI</span></p>
+      <p style="margin-top:16px; margin-bottom:4px;"><b>Pam B (Simpanan - 3HP):</b> <span id="pamBText">MATI</span></p>
       <button id="btnPamB" class="btn btn-on" onclick="hantarArahan('togglePamB')">Hidup / Matikan Pam B</button>
     </div>
   </div>
 
   <script>
-    // ==========================================
-    // MASUKKAN MAKLUMAT HIVEMQ CLOUD ANDA DI SINI
-    // ==========================================
-    const brokerUrl = 'wss://MASUKKAN_URL_HIVEMQ_ANDA.s1.eu.hivemq.cloud:8884/mqtt';
-    const options = {
-      username: 'plc_nft',
-      password: 'Pass1234!',
-      clean: true
-    };
+    // Menggunakan HiveMQ Public Broker WSS (100% Percuma, tanpa daftar akaun/kata laluan)
+    const brokerUrl = 'wss://broker.hivemq.com:8884/mqtt';
+    const topicData = 'kebun_eone2_nft_88421/data';
+    const topicCmd  = 'kebun_eone2_nft_88421/cmd';
 
-    const client = mqtt.connect(brokerUrl, options);
+    const client = mqtt.connect(brokerUrl, {
+      clientId: 'WebNFT-' + Math.random().toString(16).substr(2, 8),
+      clean: true
+    });
 
     client.on('connect', () => {
       document.getElementById('connStatus').innerText = '● Terhubung (Online)';
-      client.subscribe('kebun/nft/data');
+      client.subscribe(topicData);
     });
 
-    client.on('offline', () => {
-      document.getElementById('connStatus').innerText = '○ Terputus (Cuba menyambung semula...)';
+    client.on('reconnect', () => {
+      document.getElementById('connStatus').innerText = 'Menyambung Semula...';
     });
 
     client.on('message', (topic, message) => {
@@ -107,7 +106,7 @@
     });
 
     function hantarArahan(aksi) {
-      client.publish('kebun/nft/cmd', JSON.stringify({ aksi: aksi }));
+      client.publish(topicCmd, JSON.stringify({ aksi: aksi }));
     }
   </script>
 </body>
